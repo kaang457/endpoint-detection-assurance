@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { Dialog } from "@base-ui-components/react/dialog";
 import { Command } from "cmdk";
-import { LayoutGrid, ListTree, FlaskConical, Shield, Play, RotateCcw, Crosshair, Clapperboard, Shuffle } from "lucide-react";
+import { LayoutGrid, ListTree, ScrollText, FlaskConical, Shield, Play, RotateCcw, Crosshair, Clapperboard, Shuffle } from "lucide-react";
 import type { State } from "../api";
 import type { ViewKey } from "../App";
 import { OUTCOME } from "../labels";
@@ -46,6 +46,9 @@ export function CommandPalette({ open, onOpenChange, state, onView, onFire, onRu
                 </Command.Item>
                 <Command.Item onSelect={() => run(() => onView("chain"))}>
                   <ListTree size={15} /> Attack chain
+                </Command.Item>
+                <Command.Item onSelect={() => run(() => onView("telemetry"))}>
+                  <ScrollText size={15} /> Telemetry
                 </Command.Item>
                 <Command.Item onSelect={() => run(() => onView("hypotheses"))}>
                   <FlaskConical size={15} /> Hypotheses

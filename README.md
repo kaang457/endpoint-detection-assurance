@@ -45,8 +45,12 @@ sits behind, expandable to what the sensors on it saw. The kill chain lights a
 path from the edge inward, and a host breached with no alarm is flagged
 `silent`. An *Attack chain* view fires steps one at a time; because state is
 kept, you can fire the database beacon, see it **DETECTED**, disable logging,
-and fire it again to watch the same action go **BLIND** — H2 by hand.
-`Ctrl/Cmd+K` opens a command palette.
+and fire it again to watch the same action go **BLIND** — H2 by hand. A
+*Telemetry* view is the raw event stream — every event a sensor actually
+recorded, filterable by host/sensor/kind; a blind sensor simply has no rows, and
+each host's drawer shows the same per sensor (`— no events recorded —` is the
+coverage gap, made literal). `Ctrl/Cmd+K` opens a command palette. The UI is
+built for a practitioner: dense, monospace where it's data, no decoration.
 
 ### Scenarios
 

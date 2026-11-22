@@ -42,6 +42,26 @@ def _agent_status(steps: list[dict]) -> str:
     return "targeted"
 
 
+def _agent_telemetry(agent: Agent) -> list[dict]:
+    """The raw event stream for a host: every observation a sensor on it actually
+    recorded, in order, tagged with the rule it tripped (if any). This is the
+    unfiltered 'what the sensor saw' — the thing a blind sensor simply has no
+    rows in."""
+    alerted = {id(alert.event): alert.rule_id for alert in agent.node.alerts}
+    return [
+        {
+            "ts": event.ts,
+            "sensor": event.sensor,
+            "kind": event.kind.value,
+            "actor": event.actor,
+            "target": event.target,
+            "detail": dict(event.detail),
+            "rule": alerted.get(id(event)),
+        }
+        for event in agent.node.events
+    ]
+
+
 def _host_load(spec: HostSpec, events: int) -> tuple[int, int]:
     """A plausible CPU/memory reading for the management view. Idle hosts hum
     along; a host the attack has been busy on (more recorded events) shows the
@@ -159,6 +179,7 @@ class LiveCampaign:
                 "on_path": bool(steps),
                 "status": _agent_status(steps),
                 "steps": steps,
+                "telemetry": _agent_telemetry(agent),
                 # management-plane facts, the way a VM console presents a host
                 "os": spec.os,
                 "ip": spec.ip,

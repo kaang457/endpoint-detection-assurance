@@ -1,5 +1,5 @@
 import * as Tabs from "@radix-ui/react-tabs";
-import { LayoutGrid, ListTree, FlaskConical, Shield, ShieldCheck } from "lucide-react";
+import { LayoutGrid, ListTree, ScrollText, FlaskConical, Shield, ShieldCheck } from "lucide-react";
 import type { State } from "../api";
 
 interface Props {
@@ -27,6 +27,10 @@ export function Sidebar({ state, catalogCount, open, onNavigate, onOpenPalette }
           <span className="navcount">
             {state.fired}/{state.total}
           </span>
+        </Tabs.Trigger>
+        <Tabs.Trigger value="telemetry" onClick={onNavigate}>
+          <ScrollText size={16} /> Telemetry
+          <span className="navcount">{state.agents.reduce((n, a) => n + a.telemetry.length, 0)}</span>
         </Tabs.Trigger>
         <Tabs.Trigger value="hypotheses" onClick={onNavigate}>
           <FlaskConical size={16} /> Hypotheses

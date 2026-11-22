@@ -88,3 +88,9 @@ everywhere.
     `llm-gw:443` and allowlisted, so exfil smuggled through it is seen but not
     detected. The `plan()` seam lets a real model-backed brain drop in later;
     the measurement must stay deterministic, so it does not now.
+14. **The console is a practitioner's tool, not a pitch.** Dense over catchy:
+    raw telemetry is surfaced (a `/live/state` per-host `telemetry` event list,
+    a Telemetry view, and a per-sensor breakdown in each host drawer where a
+    blind sensor shows `— no events recorded —`). The earlier holographic
+    decoration (grid glow, corner brackets, the silent-breach pulse) was removed
+    for a flat, information-first surface; monospace carries the data.

@@ -29,6 +29,16 @@ export interface Step {
   alerts: Alert[];
 }
 
+export interface TelemetryEvent {
+  ts: number;
+  sensor: string;
+  kind: string;
+  actor: string;
+  target: string | null;
+  detail: Record<string, string>;
+  rule: string | null;
+}
+
 export interface Agent {
   id: string;
   role: string;
@@ -40,6 +50,7 @@ export interface Agent {
   on_path: boolean;
   status: AgentStatus;
   steps: Step[];
+  telemetry: TelemetryEvent[];
   // management-plane facts, the way a VM console presents a host
   os: string;
   ip: string;

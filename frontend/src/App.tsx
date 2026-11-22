@@ -8,12 +8,13 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { FleetView } from "./components/FleetView";
 import { ChainView } from "./components/ChainView";
+import { TelemetryView } from "./components/TelemetryView";
 import { HypothesesView } from "./components/HypothesesView";
 import { WeaknessesView } from "./components/WeaknessesView";
 import { VmDrawer } from "./components/VmDrawer";
 import { CommandPalette } from "./components/CommandPalette";
 
-export type ViewKey = "fleet" | "chain" | "hypotheses" | "weaknesses";
+export type ViewKey = "fleet" | "chain" | "telemetry" | "hypotheses" | "weaknesses";
 
 function fireToast(id: string, outcome: Agent["steps"][number]["outcome"]) {
   const label = `${id} · ${OUTCOME[outcome].tag}`;
@@ -144,6 +145,9 @@ export default function App() {
           </Tabs.Content>
           <Tabs.Content value="chain">
             <ChainView state={state} sel={sel} onSelect={setSel} onFire={fire} />
+          </Tabs.Content>
+          <Tabs.Content value="telemetry">
+            <TelemetryView state={state} />
           </Tabs.Content>
           <Tabs.Content value="hypotheses">
             <HypothesesView state={state} />

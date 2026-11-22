@@ -140,6 +140,31 @@ export function VmDrawer({ agent, open, onOpenChange }: Props) {
                 ) : (
                   <p className="hint">No attack reached this host. Only benign activity.</p>
                 )}
+
+                <div className="sec-label">Sensor telemetry</div>
+                {agent.sensors.map((sensor) => {
+                  const rows = agent.telemetry.filter((e) => e.sensor === sensor);
+                  return (
+                    <div key={sensor}>
+                      <div className="sens-h">
+                        <span className="nm">{sensor}</span>
+                        <span className="ct">{rows.length} events</span>
+                        {rows.length === 0 && <span className="blind">blind — no coverage here</span>}
+                      </div>
+                      {rows.length === 0 ? (
+                        <div className="sens-none">— no events recorded —</div>
+                      ) : (
+                        rows.map((e, i) => (
+                          <div className="sens-row" key={i}>
+                            <span className="k">{e.kind}</span>
+                            <span className="t">{e.target ?? e.actor}</span>
+                            {e.rule && <span className="r">{e.rule}</span>}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })}
               </>
             )}
           </div>
