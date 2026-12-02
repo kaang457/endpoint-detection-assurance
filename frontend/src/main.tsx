@@ -7,6 +7,10 @@ import "./styles.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
-    <Toaster theme="dark" position="bottom-right" toastOptions={{ style: { fontFamily: "var(--sans)" } }} />
+    <Toaster
+      theme="dark"
+      position="top-right"
+      toastOptions={{ style: { fontFamily: "var(--mono)", borderRadius: "2px" } }}
+    />
   </StrictMode>,
 );

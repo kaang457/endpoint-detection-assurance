@@ -1,15 +1,18 @@
 import NumberFlow from "@number-flow/react";
-import { Menu, Play, RotateCcw } from "lucide-react";
+import { Menu, Play, RotateCcw, SquareTerminal, LayoutDashboard } from "lucide-react";
 import type { State } from "../api";
+import type { Skin } from "../App";
 import { ScenarioPicker } from "./ScenarioPicker";
 
 interface Props {
   state: State;
   busy: boolean;
+  skin: Skin;
   onRun: () => void;
   onReset: () => void;
   onMenu: () => void;
   onScenario: (id: string) => void;
+  onToggleSkin: () => void;
 }
 
 function Stat({ sev, value, label }: { sev?: string; value: number; label: string }) {
@@ -24,7 +27,7 @@ function Stat({ sev, value, label }: { sev?: string; value: number; label: strin
   );
 }
 
-export function Topbar({ state, busy, onRun, onReset, onMenu, onScenario }: Props) {
+export function Topbar({ state, busy, skin, onRun, onReset, onMenu, onScenario, onToggleSkin }: Props) {
   return (
     <div className="topbar">
       <button className="btn sm menu-btn" aria-label="Toggle navigation" onClick={onMenu}>
@@ -46,6 +49,14 @@ export function Topbar({ state, busy, onRun, onReset, onMenu, onScenario }: Prop
       </div>
       <span className="grow" />
       <div className="acts">
+        <button
+          className="skin-btn"
+          onClick={onToggleSkin}
+          title={skin === "terminal" ? "Switch to the dashboard skin" : "Switch to the terminal skin"}
+        >
+          {skin === "terminal" ? <SquareTerminal size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} /> : <LayoutDashboard size={14} style={{ verticalAlign: "-2px", marginRight: 6 }} />}
+          ui:<b>{skin}</b>
+        </button>
         <button className="btn primary sm" onClick={onRun} disabled={busy}>
           <Play size={14} style={{ marginRight: 6, verticalAlign: "-2px" }} />
           Run kill chain

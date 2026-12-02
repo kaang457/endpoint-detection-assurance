@@ -37,6 +37,35 @@ export interface TelemetryEvent {
   target: string | null;
   detail: Record<string, string>;
   rule: string | null;
+  // true when the row came from the real egress collector observing a socket,
+  // false when it came from a modeled-coverage sensor.
+  real: boolean;
+}
+
+export interface EgressFlow {
+  ts: number;
+  src: string;
+  dest: string;
+  bytes: number;
+  allowed: boolean;
+}
+
+export interface EgressCalibrationRow {
+  src: string;
+  dest: string;
+  bytes: number;
+  // the modeled sensor's verdict (allowlist applied on its own) vs the real
+  // collector's verdict (read off the wire); match is true when both, plus the
+  // destination and byte count, agree.
+  modeled_allowed: boolean;
+  real_allowed: boolean;
+  match: boolean;
+}
+
+export interface EgressCalibration {
+  rows: EgressCalibrationRow[];
+  matched: number;
+  total: number;
 }
 
 export interface Agent {
@@ -90,6 +119,8 @@ export interface State {
   };
   applog_blindness_h3: { requests_logged: number; host_effects_in_app_log: number };
   capability_matrix_h1: Record<string, Record<string, boolean>>;
+  egress: EgressFlow[];
+  egress_calibration: EgressCalibration;
 }
 
 export interface Vulnerability {
