@@ -94,3 +94,57 @@ everywhere.
     blind sensor shows `— no events recorded —`). The earlier holographic
     decoration (grid glow, corner brackets, the silent-breach pulse) was removed
     for a flat, information-first surface; monospace carries the data.
+15. **One sensor is real, and the line is drawn in the open.** The network
+    egress sensor (`egress.py`, `EgressCollector`) is not modeled: exfil opens a
+    real socket to it, and it logs the flow from the wire — destination parsed
+    from a CONNECT-style preamble (as a proxy / TLS SNI would), bytes counted as
+    received — then applies the allowlist to that observed value. `host.connect`
+    builds its Observation from the collector's echo, not its own label, so the
+    network detection runs on ground truth. Everything still modeled (other
+    sensors' coverage, health, source identity) is named as such in the README's
+    "What is real, and what is modeled" table and tagged in the UI (`real` badge,
+    `only real-sensor` filter). Honesty about the seam is part of the work.
+16. **The console is a terminal UI (TUI), not a dashboard.** One cold near-black
+    field, everything in one monospace grid, sharp 1px frames with a `▌` block
+    cursor on pane headers, square status cells (not pills), severity glyphs
+    `●`/`◐`/`○` for detected/observed/blind. Forced dark (`data-theme="dark"`;
+    a terminal is not light). The driver is a real **command line** pinned at the
+    bottom (`CommandBar`): `fire a3`, `run`, `reset`, `scenario random`, view
+    names, `steps`, `status`, `help` — it echoes each result as a transcript line
+    and keeps an `↑`/`↓` history, so the whole tool is operable by typing. Below
+    it a vim/tmux **status bar** (`StatusBar`) is the always-visible summary
+    (scenario · hosts · fired · ● ◐ ○ · false-alarms · reached-c2). Top-bar
+    buttons are flat (no filled accent) because this is a console, not a pitch;
+    clicking still works, the command line is just the faster path. No emoji.
+    Two skins over one API: `data-skin="terminal"` (default, the main route) and
+    `data-skin="dashboard"` (the earlier practitioner dashboard, kept so both can
+    be shown/screenshotted). The base `:root` is the dashboard palette; the
+    terminal skin is a scoped `:root[data-skin="terminal"]` + `[data-skin=
+    "terminal"]` override, so the dashboard stays pristine. A top-bar `ui:<skin>`
+    button toggles (persisted in localStorage); the command line prints a boot
+    banner and takes `ui dashboard`. The structured views are shared — the skin
+    is chrome, not a fork.
+17. **The CLI is the tool; the UI is a lens.** `eda` (`cli.py`, a `console_scripts`
+    entry point) is the primary interface: `eda run` performs a campaign and
+    prints a detection-coverage report to the terminal (per-step DETECTED/
+    VISIBLE_ONLY/BLIND with `●◐○`, the real egress flows, the three hypotheses)
+    and **exits non-zero when any step is undetected**, so it gates CI like a test
+    suite. `--json` is machine-readable; `scenarios`/`matrix`/`report`/`serve` are
+    the rest. Output degrades gracefully (ANSI only on a tty, ASCII glyph fallback,
+    stdout forced to UTF-8). The headless path is first-class because that is the
+    surface a practitioner actually opens; the browser console is explicitly the
+    optional lens, launched by `eda serve`. Positioning is honest everywhere: a
+    teaching-grade detection-coverage harness with one real sensor, not a
+    production scanner — the README's "Who would use it" + "What is real" say so.
+18. **The modeling is calibrated against the one real sensor, in the open.** For
+    every exfil flow the tool pairs the *modeled* egress reading (the allowlist
+    applied to what the host declared it was sending) against the *real* egress
+    collector's wire observation (destination + bytes read off the socket), and
+    reports whether they agree (`egress_calibration` in state/report, a
+    `CALIBRATION` block in `eda run`, a "Calibration — modeled = real" panel under
+    the Telemetry view). `host.connect` stamps `declared_*` on the Observation,
+    `Node` keeps every `network_observation`, and `egress.calibration_row` is the
+    single shared comparison. The point is to answer "why trust the modeled
+    sensors?" up front: on the one sensor we can ground-truth, the model matches
+    reality on every flow; the two would only diverge if an attack lied about its
+    destination, which is exactly where the real collector earns its place.

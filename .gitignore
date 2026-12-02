@@ -31,3 +31,12 @@ Cyber Security Dashboard UI Template*.html
 frontend/node_modules/
 frontend/dist/
 *.tsbuildinfo
+
+# Report and slide deliverables — kept local (carry via cloud/USB, not the public
+# repo; they also carry the student's name and number)
+rapor.docx
+rapor.pdf
+sunum.pptx
+
+# Third-party paper, kept local
+2103.00020v1.pdf

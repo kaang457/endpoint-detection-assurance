@@ -25,8 +25,14 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY src ./src
+COPY pyproject.toml ./
 COPY --from=webui /ui/dist ./src/eda/webui
+# Register the `eda` console script (deps already installed above). This is what
+# makes `docker compose run --rm eda eda run` work — the tool, not just the UI.
+RUN pip install --no-cache-dir --no-deps -e .
 
 USER eda
 EXPOSE 8000
-CMD ["uvicorn", "eda.controlplane:app", "--host", "0.0.0.0", "--port", "8000"]
+# `eda serve` starts the same control plane the console needs; `eda run`,
+# `eda scenarios`, `eda matrix` are the headless tool.
+CMD ["eda", "serve", "--host", "0.0.0.0", "--port", "8000"]
