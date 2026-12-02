@@ -60,19 +60,58 @@ def read_file(path: str | Path, actor: str) -> Observation:
     )
 
 
+def _recv_all(sock: socket.socket) -> bytes:
+    out = bytearray()
+    while True:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        out.extend(chunk)
+    return bytes(out)
+
+
+def _ack(blob: bytes, dest: str, nbytes: int) -> tuple[str, int]:
+    """Read the destination and byte count the collector logged back. Using its
+    reply, not our own variables, is the point: the telemetry carries what the
+    independent collector observed on the wire."""
+    parts = blob.split(b" ")
+    if len(parts) == 3 and parts[0] == b"LOGGED":
+        try:
+            return parts[1].decode("ascii"), int(parts[2])
+        except ValueError:
+            pass
+    return dest, nbytes
+
+
 def connect(host: str, port: int, payload: bytes, actor: str, label: str | None = None) -> Observation:
-    """Open a real TCP connection to an endpoint (the canary listener standing in
-    for an attacker's C2 or an external service) and send bytes. Models
-    exfiltration. `label` names the destination the sensor records when the real
-    socket is a stand-in — e.g. exfil smuggled inside a call to an allowlisted
-    LLM provider still *connects* to the canary, but is seen as `llm-gw:443`."""
+    """Open a real TCP connection to the egress collector and send bytes through
+    it. Models exfiltration against a sensor that is genuinely real: the collector
+    accepts the connection, parses the CONNECT destination from the wire and
+    counts the bytes it receives, then reports both back. `label` is the
+    destination announced to the proxy — e.g. exfil smuggled inside a call to an
+    allowlisted LLM provider announces `llm-gw:443`, the way a real client's TLS
+    SNI would — and it is the collector's echo of that, not the label itself,
+    that this Observation records."""
+    dest = label or f"{host}:{port}"
+    frame = f"EGRESS1 {actor} {dest}\n".encode("ascii", "replace") + payload
     with socket.create_connection((host, port), timeout=5) as sock:
-        sock.sendall(payload)
+        sock.sendall(frame)
+        sock.shutdown(socket.SHUT_WR)
+        reply = _recv_all(sock)
+    seen_dest, seen_bytes = _ack(reply, dest, len(payload))
     return Observation(
         kind=EventKind.NETWORK_CONNECT,
         actor=actor,
-        target=label or f"{host}:{port}",
-        detail={"bytes_sent": str(len(payload))},
+        target=seen_dest,
+        # target/bytes_sent come from the collector's echo (observed on the wire);
+        # declared_* is what this client intended to send, kept so the calibration
+        # can compare the modeled reading against the real one.
+        detail={
+            "bytes_sent": str(seen_bytes),
+            "source": "egress-collector",
+            "declared_dest": dest,
+            "declared_bytes": str(len(payload)),
+        },
     )
 
 

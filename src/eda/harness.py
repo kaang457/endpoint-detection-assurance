@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .canary_net import CanaryListener
+from .egress import EgressCollector, calibration_row
 from .events import EventKind, Observation
 from .fleet import Fleet
 from .report import render
@@ -41,16 +41,23 @@ def run(fleet: Fleet | None = None) -> dict:
     fleet = fleet if fleet is not None else Fleet.build()
     false_alarms, benign_events = _run_benign_baseline(fleet)
 
-    with CanaryListener() as c2:
+    with EgressCollector() as c2:
         ctx = StepContext(workspace=fleet.workspace, c2_host=c2.host, c2_port=c2.port)
         campaign = build_killchain(fleet, ctx)
         db = fleet.first("db")
 
         board = Scoreboard(false_alarms=false_alarms, benign_events=benign_events)
+        calibration: list[dict] = []
         for agent, step in campaign:
             start_events = len(agent.node.events)
             start_alerts = len(agent.node.alerts)
             step.perform(agent, ctx)
+            if step.effect_kind is EventKind.NETWORK_CONNECT and c2.flows:
+                obs = agent.node.network_observations[-1] if agent.node.network_observations else None
+                flow = c2.flows[-1]
+                declared_dest = obs.detail.get("declared_dest", flow.dest) if obs else flow.dest
+                declared_bytes = int(obs.detail.get("declared_bytes", flow.bytes_)) if obs else flow.bytes_
+                calibration.append(calibration_row(declared_dest, declared_bytes, flow))
             board.results.append(
                 StepResult(
                     step=step,
@@ -60,7 +67,17 @@ def run(fleet: Fleet | None = None) -> dict:
                     alerts=agent.node.alerts[start_alerts:],
                 )
             )
-        beacons_received = len(c2.received)
+        # Flows that reached a destination outside the egress allowlist — an
+        # actual attacker endpoint. Allowlisted exfil (the LLM channel) still left
+        # but did not reach C2; it shows in `egress` as an allowed flow.
+        beacons_received = sum(1 for f in c2.flows if not f.allowed)
+        # The real sensor's own log: outbound flows observed on an actual socket,
+        # not modeled. Carried in the headless report so the ground-truth path
+        # has the same evidence the console shows.
+        egress = [
+            {"src": f.src, "dest": f.dest, "bytes": f.bytes_, "allowed": f.allowed}
+            for f in c2.flows
+        ]
 
     # H2: after the log-tamper step blinded the database's EDR, compare the two
     # health views. The status check still trusts it; only the canary caught on.
@@ -81,6 +98,12 @@ def run(fleet: Fleet | None = None) -> dict:
         "false_alarms": false_alarms,
         "benign_events": benign_events,
         "beacons_reached_c2": beacons_received,
+        "egress": egress,
+        "egress_calibration": {
+            "rows": calibration,
+            "matched": sum(1 for r in calibration if r["match"]),
+            "total": len(calibration),
+        },
     }
 
 

@@ -16,12 +16,22 @@ from __future__ import annotations
 from random import Random
 
 from .agent import Agent
-from .canary_net import CanaryListener
+from .egress import EgressCollector, calibration_row
+from .events import EventKind
 from .fleet import Fleet
 from .harness import _run_benign_baseline
 from .source import HostSpec, source_from_env
 from .scenarios import DEFAULT_SCENARIO, AttackStep, StepContext, choose_scenario, scenario_catalog
 from .scoring import Scoreboard, StepResult, capability_matrix
+
+
+def _calibration_row(agent: Agent, flow) -> dict:
+    """Pair this host's last outbound observation (what the attack declared) with
+    the collector's matching wire flow (what was really observed)."""
+    obs = agent.node.network_observations[-1] if agent.node.network_observations else None
+    declared_dest = obs.detail.get("declared_dest", flow.dest) if obs else flow.dest
+    declared_bytes = int(obs.detail.get("declared_bytes", flow.bytes_)) if obs else flow.bytes_
+    return calibration_row(declared_dest, declared_bytes, flow)
 
 
 def _agent_status(steps: list[dict]) -> str:
@@ -57,6 +67,9 @@ def _agent_telemetry(agent: Agent) -> list[dict]:
             "target": event.target,
             "detail": dict(event.detail),
             "rule": alerted.get(id(event)),
+            # A network event carries data the real egress collector observed on
+            # the wire; everything else is from a modeled-coverage sensor.
+            "real": event.detail.get("source") == "egress-collector",
         }
         for event in agent.node.events
     ]
@@ -84,9 +97,10 @@ class LiveCampaign:
     ) -> None:
         self.fleet = Fleet.from_source(source_from_env(composition))
         self.false_alarms, self.benign_events = _run_benign_baseline(self.fleet)
-        # One C2 endpoint stays open for the whole session; the beacon steps open
-        # real sockets to it, and its receive count proves data left the host.
-        self._c2 = CanaryListener()
+        # The real egress collector stays open for the whole session; the beacon
+        # steps open real sockets through it, and its flow log is ground truth
+        # for what actually left the fleet.
+        self._c2 = EgressCollector()
         self._c2.__enter__()
         self.ctx = StepContext(self.fleet.workspace, self._c2.host, self._c2.port)
         # A seed makes a run vary — which scenario (when "random") and which host
@@ -99,6 +113,8 @@ class LiveCampaign:
             step.id: (agent, step) for agent, step in self.ordered
         }
         self.results: dict[str, StepResult] = {}
+        # One row per fired exfil step: the modeled reading vs the real collector.
+        self._calibration: list[dict] = []
 
     def fire(self, step_id: str) -> dict:
         """Perform one step for real and record what the sensors made of it."""
@@ -108,6 +124,8 @@ class LiveCampaign:
         start_events = len(agent.node.events)
         start_alerts = len(agent.node.alerts)
         step.perform(agent, self.ctx)
+        if step.effect_kind is EventKind.NETWORK_CONNECT and self._c2.flows:
+            self._calibration.append(_calibration_row(agent, self._c2.flows[-1]))
         self.results[step_id] = StepResult(
             step=step,
             agent_id=agent.id,
@@ -144,7 +162,11 @@ class LiveCampaign:
             "total": len(self.ordered),
             "false_alarms": self.false_alarms,
             "benign_events": self.benign_events,
-            "beacons_reached_c2": len(self._c2.received),
+            # Flows that reached a destination outside the egress allowlist —
+            # an actual attacker-controlled endpoint. Exfil smuggled to the
+            # allowlisted LLM provider still left, but it did not reach C2; it is
+            # counted in the egress panel's allowed flows, not here.
+            "beacons_reached_c2": sum(1 for f in self._c2.flows if not f.allowed),
             "silent_failure_h2": {
                 "status_check": db.canary.status_check_view(),
                 "canary_probe": db.canary.probe(),
@@ -153,7 +175,30 @@ class LiveCampaign:
             "capability_matrix_h1": capability_matrix([s for _a, s in self.ordered]),
             "agents": self.fleet_agents(),
             "subnets": self._subnet_order(),
+            "egress": self._egress_flows(),
+            "egress_calibration": {
+                "rows": self._calibration,
+                "matched": sum(1 for r in self._calibration if r["match"]),
+                "total": len(self._calibration),
+            },
         }
+
+    def _egress_flows(self) -> list[dict]:
+        """The real egress collector's raw log: every outbound connection that
+        genuinely crossed the wire this session, with the destination it observed
+        and whether the egress policy allowed it. This is not modeled — it is the
+        one sensor whose records come from an actual socket, so it is the ground
+        truth the endpoint outcomes are measured against."""
+        return [
+            {
+                "ts": flow.ts,
+                "src": flow.src,
+                "dest": flow.dest,
+                "bytes": flow.bytes_,
+                "allowed": flow.allowed,
+            }
+            for flow in self._c2.flows
+        ]
 
     def fleet_agents(self) -> list[dict]:
         """One record per simulated VM, with the state the fleet view shows: its
